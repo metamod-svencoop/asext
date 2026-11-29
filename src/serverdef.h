@@ -321,6 +321,16 @@ PRIVATE_FUNCTION_EXTERN(CASBLOB_WriteData);
 typedef void* (*fnasGetActiveContext)();
 PRIVATE_FUNCTION_EXTERN(asGetActiveContext);
 
+//CASModule::Invalidate __fastcall in Windows (virtual)
+typedef void(SC_SERVER_DECL* fnCASModule_Invalidate)(CASModule* pthis SC_SERVER_DUMMYARG_NOCOMMA);
+PRIVATE_FUNCTION_EXTERN(CASModule_Invalidate);
+void SC_SERVER_DECL NewCASModule_Invalidate(CASModule* pthis SC_SERVER_DUMMYARG_NOCOMMA);
+
+//asCModule::Discard __fastcall in Windows (virtual)
+typedef void(SC_SERVER_DECL* fnasCModule_Discard)(asIScriptModule* pthis SC_SERVER_DUMMYARG_NOCOMMA);
+PRIVATE_FUNCTION_EXTERN(asCModule_Discard);
+void SC_SERVER_DECL NewasCModule_Discard(asIScriptModule* pthis SC_SERVER_DUMMYARG_NOCOMMA);
+
 //https://www.angelcode.com/angelscript/sdk/docs/manual/doc_addon_build.html
 typedef void(SC_SERVER_DECL* fnCScriptBuilder_DefineWord)(CScriptBuilder* pthis, SC_SERVER_DUMMYARG const char* word);
 PRIVATE_FUNCTION_EXTERN(CScriptBuilder_DefineWord);

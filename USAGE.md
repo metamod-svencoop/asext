@@ -118,8 +118,13 @@ Plugins that keep references to script functions or objects (callbacks, `any`, h
 must drop them before the owning map script or plugin module is discarded. The host
 notifies registered callbacks before `asIScriptModule::Discard()`, while the module and
 its functions are still valid. The export is optional: it is not imported by
-`IMPORT_ASEXT_API`, and registration returns `false` on hosts without native module
-notifications (the 32-bit legacy bridge), so keep a fallback liveness check.
+`IMPORT_ASEXT_API`, and registration returns `false` when the host cannot provide
+notifications, so keep a fallback liveness check.
+
+On the 32-bit legacy bridge, notifications come from hooks on `CASModule::Invalidate`
+and `asCModule::Discard` (optional gamedata records `CASModule_Invalidate` and
+`asCModule_Discard`); registration fails when the gamedata lacks them. Modules the
+AngelScript engine discards on its own (for example at engine shutdown) are not reported.
 
 ```cpp
 

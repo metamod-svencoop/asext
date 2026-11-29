@@ -1,5 +1,6 @@
-# Metamod interface 5:18 with x86/x64 support, IGameDllProxyHost, and per-arch dlls/ install subdirs.
-set(MMFG_METAMOD_REVISION 9c1babcc9972525acc3470e9f32bc7f64327cd29)
+# Metamod interface 5:18 with x86/x64 support, IGameDllProxyHost, per-arch dlls/ install subdirs,
+# and virtualFunction gamedata records.
+set(MMFG_METAMOD_REVISION dfe963c154b074cb74e0c94391095c111af13c3d)
 
 # GoldSrcExt public contracts including GoldSrcExt/svencoop/server/angelscript_ext.h.
 set(MMFG_GOLDSRCEXT_REVISION dc752dde7c9ec83e31b1bdf45f299ad0540cf9eb)
