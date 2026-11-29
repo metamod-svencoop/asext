@@ -48,6 +48,12 @@
             "CASServerManager::GetInstance()::pInstance": "global"
         }
     },
+    "optionalSymbols": {
+        "server": {
+            "CASModule_Invalidate": "virtualFunction",
+            "asCModule_Discard": "virtualFunction"
+        }
+    },
     "platformSymbols": {
         "windows": {
             "server": {

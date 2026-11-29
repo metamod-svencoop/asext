@@ -60,5 +60,10 @@
 #define CScriptDictionary_CIterator_GetValue_GameSymbol    "CScriptDictionary::CIterator::GetValue(void*, int) const"
 #define CScriptDictionary_CIterator_operator_PP_GameSymbol "CScriptDictionary::CIterator::operator++()"
 
+// Optional virtualFunction records, resolved to their entry points. Older
+// gamedata catalogs without them leave module discard notifications disabled.
+#define CASModule_Invalidate_GameSymbol "CASModule_Invalidate"
+#define asCModule_Discard_GameSymbol    "asCModule_Discard"
+
 // Address of CASServerManager::GetInstance()::pInstance (CASServerManager**).
 #define g_pServerManager_GameSymbol "CASServerManager::GetInstance()::pInstance"

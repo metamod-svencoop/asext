@@ -52,6 +52,8 @@ PRIVATE_FUNCTION_DEFINE(CScriptDictionary_CIterator_GetKey);
 PRIVATE_FUNCTION_DEFINE(CScriptDictionary_CIterator_operator_NE);
 PRIVATE_FUNCTION_DEFINE(CScriptDictionary_CIterator_GetValue);
 PRIVATE_FUNCTION_DEFINE(CScriptDictionary_CIterator_operator_PP);
+PRIVATE_FUNCTION_DEFINE(CASModule_Invalidate);
+PRIVATE_FUNCTION_DEFINE(asCModule_Discard);
 
 CASServerManager** g_pServerManager = NULL;
 
@@ -72,6 +74,12 @@ using goldsrcext::svencoop::ISvenCoopAngelScriptModuleExt;
 hook_t* g_phook_CASDocumentation_RegisterObjectType = NULL;
 hook_t* g_phook_CASDirectoryList_CreateDirectory    = NULL;
 hook_t* g_phook_CScriptBuilder_DefineWord           = NULL;
+hook_t* g_phook_CASModule_Invalidate                = NULL;
+hook_t* g_phook_asCModule_Discard                   = NULL;
+
+// CASModule being invalidated on the current call path; the asCModule::Discard
+// it issues consumes it once to dispatch the module discard notification.
+CASModule* g_pInvalidatingModule = NULL;
 
 template <typename CallbackFn>
 struct CallbackEntry
@@ -102,6 +110,14 @@ HookHandle AddCallback(std::vector<CallbackEntry<CallbackFn>>& list,
     });
     list.insert(pos, entry);
     return entry.handle;
+}
+
+template <typename CallbackFn>
+bool ContainsCallback(const std::vector<CallbackEntry<CallbackFn>>& list, HookHandle handle) noexcept
+{
+    return std::any_of(list.begin(), list.end(), [handle](const CallbackEntry<CallbackFn>& e) {
+        return e.handle == handle;
+    });
 }
 
 template <typename CallbackFn>
@@ -618,19 +634,51 @@ private:
 
 CLegacySvenCoopAngelScriptExt g_legacyHost;
 
-// Module discard notifications are only provided by native GoldSrcExt hosts.
+// Module discard notifications from inline hooks on CASModule::Invalidate and
+// asCModule::Discard. Unavailable (registration fails) when the gamedata lacks them.
+// Modules discarded by the engine alone (e.g. engine shutdown) are not reported.
 class CLegacySvenCoopAngelScriptModuleExt final : public ISvenCoopAngelScriptModuleExt
 {
 public:
-    HookHandle RegisterModuleDiscardCallback(ASModuleDiscardCallbackFn, void*, std::int32_t) noexcept override
+    void Reset() noexcept
     {
-        return kInvalidHookHandle;
+        m_callbacks.clear();
+        m_available = false;
     }
 
-    bool UnregisterModuleDiscardCallback(HookHandle) noexcept override
+    void SetAvailable(bool available) noexcept
     {
-        return false;
+        m_available = available;
     }
+
+    void FireModuleDiscard(CASModule* module, asIScriptModule* scriptModule) noexcept
+    {
+        auto snapshot = m_callbacks;
+        for (const auto& entry : snapshot)
+        {
+            // Skip callbacks unregistered by an earlier callback for this module.
+            if (ContainsCallback(m_callbacks, entry.handle))
+                entry.callback(module, scriptModule, entry.userData);
+        }
+    }
+
+    HookHandle RegisterModuleDiscardCallback(ASModuleDiscardCallbackFn cb, void* ud, std::int32_t altitude) noexcept override
+    {
+        if (!m_available)
+            return kInvalidHookHandle;
+        return AddCallback(m_callbacks, m_nextHandle, m_nextOrder, cb, ud, altitude);
+    }
+
+    bool UnregisterModuleDiscardCallback(HookHandle handle) noexcept override
+    {
+        return RemoveCallback(m_callbacks, handle);
+    }
+
+private:
+    std::vector<CallbackEntry<ASModuleDiscardCallbackFn>> m_callbacks;
+    HookHandle                                            m_nextHandle = 0;
+    std::uint64_t                                         m_nextOrder  = 0;
+    bool                                                  m_available  = false;
 };
 
 CLegacySvenCoopAngelScriptModuleExt g_legacyModuleHost;
@@ -686,6 +734,41 @@ int ResolveLegacySymbols(void* serverBase)
     return TRUE;
 }
 
+// Resolve an optional virtualFunction record to its entry point; leaves the pointers null on failure.
+template <typename Fn>
+bool ResolveOptionalVirtualFunction(void* serverBase, const char* symbolName, Fn& pfn, Fn& callOriginal) noexcept
+{
+    void* address = NULL;
+    if (gpMetaUtilFuncs->pfnResolveGameSymbol(serverBase, symbolName, META_GAMESYMBOL_KIND_VIRTUAL_FUNCTION, &address) != META_GAMESYMBOL_OK)
+        address = NULL;
+    pfn          = reinterpret_cast<Fn>(address);
+    callOriginal = pfn;
+    return pfn != NULL;
+}
+
+bool InstallModuleDiscardHooks(void* serverBase) noexcept
+{
+    const bool resolved =
+        ResolveOptionalVirtualFunction(serverBase, CASModule_Invalidate_GameSymbol, g_pfn_CASModule_Invalidate, g_call_original_CASModule_Invalidate) &&
+        ResolveOptionalVirtualFunction(serverBase, asCModule_Discard_GameSymbol, g_pfn_asCModule_Discard, g_call_original_asCModule_Discard);
+    if (!resolved)
+    {
+        LOG_MESSAGE(PLID, "Gamedata lacks %s / %s; module discard notifications are unavailable.", CASModule_Invalidate_GameSymbol, asCModule_Discard_GameSymbol);
+        return false;
+    }
+
+    INSTALL_INLINEHOOK(CASModule_Invalidate);
+    INSTALL_INLINEHOOK(asCModule_Discard);
+    if (!g_phook_CASModule_Invalidate || !g_phook_asCModule_Discard)
+    {
+        UNINSTALL_HOOK(CASModule_Invalidate);
+        UNINSTALL_HOOK(asCModule_Discard);
+        LOG_ERROR(PLID, "Failed to hook %s / %s; module discard notifications are unavailable.", CASModule_Invalidate_GameSymbol, asCModule_Discard_GameSymbol);
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int SC_SERVER_DECL NewCASDocumentation_RegisterObjectType(CASDocumentation* pthis, SC_SERVER_DUMMYARG const char* docs, const char* name, int size, unsigned int flags)
@@ -721,6 +804,26 @@ void SC_SERVER_DECL NewCScriptBuilder_DefineWord(CScriptBuilder* pthis, SC_SERVE
     }
 }
 
+void SC_SERVER_DECL NewCASModule_Invalidate(CASModule* pthis SC_SERVER_DUMMYARG_NOCOMMA)
+{
+    CASModule* previous   = g_pInvalidatingModule;
+    g_pInvalidatingModule = pthis;
+    g_call_original_CASModule_Invalidate(pthis SC_SERVER_PASS_DUMMYARG2);
+    g_pInvalidatingModule = previous;
+}
+
+void SC_SERVER_DECL NewasCModule_Discard(asIScriptModule* pthis SC_SERVER_DUMMYARG_NOCOMMA)
+{
+    // Invalidate discards its script module once; other Discard callers are not reported.
+    CASModule* module = g_pInvalidatingModule;
+    if (module)
+    {
+        g_pInvalidatingModule = NULL;
+        g_legacyModuleHost.FireModuleDiscard(module, pthis);
+    }
+    g_call_original_asCModule_Discard(pthis SC_SERVER_PASS_DUMMYARG2);
+}
+
 namespace asext_bridge
 {
 
@@ -731,12 +834,14 @@ BridgeSession AcquireLegacyAngelScriptExt(void* /*serverHandle*/, void* serverBa
         return session;
 
     g_legacyHost.Reset();
+    g_legacyModuleHost.Reset();
     if (!ResolveLegacySymbols(serverBase))
         return session;
 
     INSTALL_INLINEHOOK(CASDocumentation_RegisterObjectType);
     INSTALL_INLINEHOOK(CASDirectoryList_CreateDirectory);
     INSTALL_INLINEHOOK(CScriptBuilder_DefineWord);
+    g_legacyModuleHost.SetAvailable(InstallModuleDiscardHooks(serverBase));
 
     session.kind            = BackendKind::kLegacyInlineHook;
     session.host            = &g_legacyHost;
@@ -751,8 +856,12 @@ void ReleaseLegacyAngelScriptExt(BridgeSession& session) noexcept
     UNINSTALL_HOOK(CASDocumentation_RegisterObjectType);
     UNINSTALL_HOOK(CASDirectoryList_CreateDirectory);
     UNINSTALL_HOOK(CScriptBuilder_DefineWord);
+    UNINSTALL_HOOK(CASModule_Invalidate);
+    UNINSTALL_HOOK(asCModule_Discard);
     g_legacyHost.Reset();
-    session = BridgeSession{};
+    g_legacyModuleHost.Reset();
+    g_pInvalidatingModule = NULL;
+    session               = BridgeSession{};
 }
 
 void OnLegacyServerActivatePost(BridgeSession& /*session*/) noexcept
