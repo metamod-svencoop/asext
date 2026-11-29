@@ -1,6 +1,7 @@
 #pragma once
 
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
+#include <GoldSrcExt/svencoop/server/angelscript_module_ext.h>
 
 namespace asext_bridge
 {
@@ -17,10 +18,11 @@ using RawCallCallableFn = int (*)(void* callable, int dummy, ...);
 
 struct BridgeSession
 {
-    BackendKind                                    kind            = BackendKind::kUnavailable;
-    goldsrcext::svencoop::ISvenCoopAngelScriptExt* host            = nullptr;
-    RawCallHookFn                                  rawCallHook     = nullptr;
-    RawCallCallableFn                              rawCallCallable = nullptr;
+    BackendKind                                          kind            = BackendKind::kUnavailable;
+    goldsrcext::svencoop::ISvenCoopAngelScriptExt*       host            = nullptr;
+    goldsrcext::svencoop::ISvenCoopAngelScriptModuleExt* moduleHost      = nullptr;
+    RawCallHookFn                                        rawCallHook     = nullptr;
+    RawCallCallableFn                                    rawCallCallable = nullptr;
 };
 
 BridgeSession AcquireAngelScriptExt(void* serverHandle, void* serverBase) noexcept;

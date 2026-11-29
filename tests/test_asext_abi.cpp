@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <type_traits>
 
 #include <asext_api.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
@@ -54,6 +55,13 @@ static_assert(sizeof(CScriptDictionary_CIterator) == 8, "CScriptDictionary_CIter
 
 static_assert(sizeof(CScriptDictionary_CIterator) == sizeof(goldsrcext::svencoop::ASDictIteratorStorage),
               "CScriptDictionary_CIterator must match ASDictIteratorStorage");
+
+static_assert(std::is_same_v<fnASModuleDiscardCallback, void (*)(CASModule*, asIScriptModule*)>,
+              "fnASModuleDiscardCallback signature mismatch");
+static_assert(std::is_same_v<fnASEXT_RegisterModuleDiscardCallback, bool (*)(fnASModuleDiscardCallback)>,
+              "ASEXT_RegisterModuleDiscardCallback signature mismatch");
+static_assert(std::is_same_v<fnASEXT_UnregisterModuleDiscardCallback, bool (*)(fnASModuleDiscardCallback)>,
+              "ASEXT_UnregisterModuleDiscardCallback signature mismatch");
 
 static int SC_SERVER_DECL SampleMethod(void* /*pthis*/ SC_SERVER_DUMMYARG_NOCOMMA, int a, int b)
 {

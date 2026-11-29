@@ -28,6 +28,7 @@ class CString;
 typedef void (*fnASDocInitCallback)(CASDocumentation* pASDoc);
 typedef void (*fnASDirInitCallback)(CASDirectoryList* pASDir);
 typedef void (*fnScriptBuilderDefineCallback)(CScriptBuilder* pScriptBuilder);
+typedef void (*fnASModuleDiscardCallback)(CASModule* pModule, asIScriptModule* pScriptModule);
 
 /*
 	Callbacks must be registered before AngelScript initialization
@@ -45,6 +46,14 @@ C_DLLEXPORT bool ASEXT_RegisterDirInitCallback(fnASDirInitCallback callback);
 C_DLLEXPORT bool ASEXT_RegisterScriptBuilderDefineCallback(fnScriptBuilderDefineCallback callback);
 
 C_DLLEXPORT bool ASEXT_UnregisterScriptBuilderDefineCallback(fnScriptBuilderDefineCallback callback);
+
+/*
+	Called before a script module is discarded, while its functions are still valid.
+	Returns false when the host does not provide module discard notifications (legacy bridge).
+*/
+C_DLLEXPORT bool ASEXT_RegisterModuleDiscardCallback(fnASModuleDiscardCallback callback);
+
+C_DLLEXPORT bool ASEXT_UnregisterModuleDiscardCallback(fnASModuleDiscardCallback callback);
 
 /*
 	Must be called inside DocInitCallback

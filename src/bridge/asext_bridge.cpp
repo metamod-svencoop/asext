@@ -41,6 +41,12 @@ BridgeSession AcquireAngelScriptExt(void* serverHandle, void* serverBase) noexce
             {
                 session.kind = BackendKind::kHostNative;
                 session.host = static_cast<goldsrcext::svencoop::ISvenCoopAngelScriptExt*>(raw);
+
+                // Optional: older native hosts do not provide module discard notifications.
+                IBaseInterface* rawModule = createInterface(
+                    goldsrcext::svencoop::kSvenCoopAngelScriptModuleExtInterfaceName,
+                    &returnCode);
+                session.moduleHost = static_cast<goldsrcext::svencoop::ISvenCoopAngelScriptModuleExt*>(rawModule);
                 return session;
             }
         }

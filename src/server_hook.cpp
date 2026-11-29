@@ -21,12 +21,15 @@ using goldsrcext::kInvalidHookHandle;
 using goldsrcext::svencoop::ASDictIteratorStorage;
 using goldsrcext::svencoop::ASFuncPtrDesc;
 using goldsrcext::svencoop::ISvenCoopAngelScriptExt;
+using goldsrcext::svencoop::ISvenCoopAngelScriptModuleExt;
 
-ISvenCoopAngelScriptExt* g_pHost = nullptr;
+ISvenCoopAngelScriptExt*       g_pHost       = nullptr;
+ISvenCoopAngelScriptModuleExt* g_pModuleHost = nullptr;
 
 std::vector<HookHandle>                                           g_docHandles;
 std::vector<HookHandle>                                           g_dirHandles;
 std::vector<std::pair<fnScriptBuilderDefineCallback, HookHandle>> g_builderHandles;
+std::vector<std::pair<fnASModuleDiscardCallback, HookHandle>>     g_moduleDiscardHandles;
 
 void DocInitTrampoline(CASDocumentation* docs, void* userData) noexcept
 {
@@ -47,6 +50,13 @@ void ScriptBuilderDefineTrampoline(CScriptBuilder* builder, void* userData) noex
     auto cb = reinterpret_cast<fnScriptBuilderDefineCallback>(userData);
     if (cb)
         cb(builder);
+}
+
+void ModuleDiscardTrampoline(CASModule* module, asIScriptModule* scriptModule, void* userData) noexcept
+{
+    auto cb = reinterpret_cast<fnASModuleDiscardCallback>(userData);
+    if (cb)
+        cb(module, scriptModule);
 }
 
 void NativeCallHookTrampoline(void* hook, int argCount, ...)
@@ -94,10 +104,12 @@ fnASEXT_CallCASBaseCallable ASEXT_CallCASBaseCallable = NULL;
 
 void ASEXT_AttachHost(const asext_bridge::BridgeSession& session) noexcept
 {
-    g_pHost = session.host;
+    g_pHost       = session.host;
+    g_pModuleHost = session.moduleHost;
     g_docHandles.clear();
     g_dirHandles.clear();
     g_builderHandles.clear();
+    g_moduleDiscardHandles.clear();
 
     if (session.kind == asext_bridge::BackendKind::kHostNative)
     {
@@ -127,11 +139,18 @@ void ASEXT_DetachHost() noexcept
         for (const auto& entry : g_builderHandles)
             g_pHost->UnregisterScriptBuilderDefineCallback(entry.second);
     }
+    if (g_pModuleHost)
+    {
+        for (const auto& entry : g_moduleDiscardHandles)
+            g_pModuleHost->UnregisterModuleDiscardCallback(entry.second);
+    }
 
     g_docHandles.clear();
     g_dirHandles.clear();
     g_builderHandles.clear();
+    g_moduleDiscardHandles.clear();
     g_pHost                   = nullptr;
+    g_pModuleHost             = nullptr;
     ASEXT_CallHook            = NULL;
     ASEXT_CallCASBaseCallable = NULL;
 }
@@ -274,6 +293,36 @@ C_DLLEXPORT bool ASEXT_UnregisterScriptBuilderDefineCallback(fnScriptBuilderDefi
         return false;
     });
     g_builderHandles.erase(it, g_builderHandles.end());
+    return removed;
+}
+
+C_DLLEXPORT bool ASEXT_RegisterModuleDiscardCallback(fnASModuleDiscardCallback callback)
+{
+    if (!g_pModuleHost || !callback)
+        return false;
+    HookHandle h = g_pModuleHost->RegisterModuleDiscardCallback(&ModuleDiscardTrampoline, reinterpret_cast<void*>(callback));
+    if (h == kInvalidHookHandle)
+        return false;
+    g_moduleDiscardHandles.emplace_back(callback, h);
+    return true;
+}
+
+C_DLLEXPORT bool ASEXT_UnregisterModuleDiscardCallback(fnASModuleDiscardCallback callback)
+{
+    if (!g_pModuleHost || !callback)
+        return false;
+
+    bool removed = false;
+    auto it      = std::remove_if(g_moduleDiscardHandles.begin(), g_moduleDiscardHandles.end(), [&](const auto& entry) {
+        if (entry.first == callback)
+        {
+            g_pModuleHost->UnregisterModuleDiscardCallback(entry.second);
+            removed = true;
+            return true;
+        }
+        return false;
+    });
+    g_moduleDiscardHandles.erase(it, g_moduleDiscardHandles.end());
     return removed;
 }
 

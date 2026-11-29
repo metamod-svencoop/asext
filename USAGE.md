@@ -112,6 +112,34 @@ void RegisterAngelScriptMethods(void)
 }
 ```
 
+## Release references held for a discarded module
+
+Plugins that keep references to script functions or objects (callbacks, `any`, handles)
+must drop them before the owning map script or plugin module is discarded. The host
+notifies registered callbacks before `asIScriptModule::Discard()`, while the module and
+its functions are still valid. The export is optional: it is not imported by
+`IMPORT_ASEXT_API`, and registration returns `false` on hosts without native module
+notifications (the 32-bit legacy bridge), so keep a fallback liveness check.
+
+```cpp
+
+void OnModuleDiscard(CASModule *pModule, asIScriptModule *pScriptModule)
+{
+	// Release every reference whose asIScriptFunction::GetModule() == pScriptModule.
+}
+
+void RegisterModuleDiscard(void *asextHandle)
+{
+	ASEXT_RegisterModuleDiscardCallback = (fnASEXT_RegisterModuleDiscardCallback)DLSYM((DLHANDLE)asextHandle, "ASEXT_RegisterModuleDiscardCallback");
+	ASEXT_UnregisterModuleDiscardCallback = (fnASEXT_UnregisterModuleDiscardCallback)DLSYM((DLHANDLE)asextHandle, "ASEXT_UnregisterModuleDiscardCallback");
+
+	if (ASEXT_RegisterModuleDiscardCallback)
+		ASEXT_RegisterModuleDiscardCallback(&OnModuleDiscard);
+}
+
+// Call ASEXT_UnregisterModuleDiscardCallback(&OnModuleDiscard) in Meta_Detach.
+```
+
 ## Build Configuration (v20260208d)
 
 Starting from v20260208d, asext requires `angelscript.h`. Use the public SDK
