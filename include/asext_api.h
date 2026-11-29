@@ -162,6 +162,7 @@ class CScriptDictionary_CIterator;
 typedef void (*fnASDocInitCallback)(CASDocumentation* pASDoc);
 typedef void (*fnASDirInitCallback)(CASDirectoryList* pASDir);
 typedef void (*fnScriptBuilderDefineCallback)(CScriptBuilder* pScriptBuilder);
+typedef void (*fnASModuleDiscardCallback)(CASModule* pModule, asIScriptModule* pScriptModule);
 
 /*
 	Callbacks must be registered before AngelScript initialization
@@ -191,6 +192,21 @@ extern fnASEXT_RegisterScriptBuilderDefineCallback ASEXT_RegisterScriptBuilderDe
 typedef bool (*fnASEXT_UnregisterScriptBuilderDefineCallback)(fnScriptBuilderDefineCallback callback);
 
 extern fnASEXT_UnregisterScriptBuilderDefineCallback ASEXT_UnregisterScriptBuilderDefineCallback;
+
+/*
+	Called before a script module is discarded, while its functions are still valid.
+	Returns false when the host does not provide module discard notifications (legacy bridge).
+	Optional export: not part of IMPORT_ASEXT_API, look it up separately and tolerate NULL
+	on older asext builds.
+*/
+
+typedef bool (*fnASEXT_RegisterModuleDiscardCallback)(fnASModuleDiscardCallback callback);
+
+extern fnASEXT_RegisterModuleDiscardCallback ASEXT_RegisterModuleDiscardCallback;
+
+typedef bool (*fnASEXT_UnregisterModuleDiscardCallback)(fnASModuleDiscardCallback callback);
+
+extern fnASEXT_UnregisterModuleDiscardCallback ASEXT_UnregisterModuleDiscardCallback;
 
 /*
 	Must be called inside DocInitCallback
@@ -610,6 +626,8 @@ public:
     IMPORT_FUNCTION_DEFINE(ASEXT_RegisterDirInitCallback);                 \
     IMPORT_FUNCTION_DEFINE(ASEXT_RegisterScriptBuilderDefineCallback);     \
     IMPORT_FUNCTION_DEFINE(ASEXT_UnregisterScriptBuilderDefineCallback);   \
+    IMPORT_FUNCTION_DEFINE(ASEXT_RegisterModuleDiscardCallback);           \
+    IMPORT_FUNCTION_DEFINE(ASEXT_UnregisterModuleDiscardCallback);         \
     IMPORT_FUNCTION_DEFINE(ASEXT_RegisterGlobalFunction);                  \
     IMPORT_FUNCTION_DEFINE(ASEXT_RegisterObjectMethod);                    \
     IMPORT_FUNCTION_DEFINE(ASEXT_RegisterObjectMethodEx);                  \

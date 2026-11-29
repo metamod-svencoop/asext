@@ -64,8 +64,10 @@ using goldsrcext::svencoop::ASDictIteratorStorage;
 using goldsrcext::svencoop::ASDirInitCallbackFn;
 using goldsrcext::svencoop::ASDocInitCallbackFn;
 using goldsrcext::svencoop::ASFuncPtrDesc;
+using goldsrcext::svencoop::ASModuleDiscardCallbackFn;
 using goldsrcext::svencoop::ASScriptBuilderDefineCallbackFn;
 using goldsrcext::svencoop::ISvenCoopAngelScriptExt;
+using goldsrcext::svencoop::ISvenCoopAngelScriptModuleExt;
 
 hook_t* g_phook_CASDocumentation_RegisterObjectType = NULL;
 hook_t* g_phook_CASDirectoryList_CreateDirectory    = NULL;
@@ -616,6 +618,23 @@ private:
 
 CLegacySvenCoopAngelScriptExt g_legacyHost;
 
+// Module discard notifications are only provided by native GoldSrcExt hosts.
+class CLegacySvenCoopAngelScriptModuleExt final : public ISvenCoopAngelScriptModuleExt
+{
+public:
+    HookHandle RegisterModuleDiscardCallback(ASModuleDiscardCallbackFn, void*, std::int32_t) noexcept override
+    {
+        return kInvalidHookHandle;
+    }
+
+    bool UnregisterModuleDiscardCallback(HookHandle) noexcept override
+    {
+        return false;
+    }
+};
+
+CLegacySvenCoopAngelScriptModuleExt g_legacyModuleHost;
+
 int ResolveLegacySymbols(void* serverBase)
 {
     FILL_FROM_GAMEDATA(server, CASHook_CASHook);
@@ -721,6 +740,7 @@ BridgeSession AcquireLegacyAngelScriptExt(void* /*serverHandle*/, void* serverBa
 
     session.kind            = BackendKind::kLegacyInlineHook;
     session.host            = &g_legacyHost;
+    session.moduleHost      = &g_legacyModuleHost;
     session.rawCallHook     = reinterpret_cast<RawCallHookFn>(g_call_original_CASHook_Call);
     session.rawCallCallable = reinterpret_cast<RawCallCallableFn>(g_call_original_CASBaseCallable_Call);
     return session;
