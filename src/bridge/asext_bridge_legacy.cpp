@@ -81,6 +81,27 @@ hook_t* g_phook_asCModule_Discard                   = NULL;
 // it issues consumes it once to dispatch the module discard notification.
 CASModule* g_pInvalidatingModule = NULL;
 
+class InvalidatingModuleScope
+{
+public:
+    explicit InvalidatingModuleScope(CASModule* module) noexcept :
+        m_previous(g_pInvalidatingModule)
+    {
+        g_pInvalidatingModule = module;
+    }
+
+    ~InvalidatingModuleScope() noexcept
+    {
+        g_pInvalidatingModule = m_previous;
+    }
+
+    InvalidatingModuleScope(const InvalidatingModuleScope&)            = delete;
+    InvalidatingModuleScope& operator=(const InvalidatingModuleScope&) = delete;
+
+private:
+    CASModule* const m_previous;
+};
+
 template <typename CallbackFn>
 struct CallbackEntry
 {
@@ -806,10 +827,8 @@ void SC_SERVER_DECL NewCScriptBuilder_DefineWord(CScriptBuilder* pthis, SC_SERVE
 
 void SC_SERVER_DECL NewCASModule_Invalidate(CASModule* pthis SC_SERVER_DUMMYARG_NOCOMMA)
 {
-    CASModule* previous   = g_pInvalidatingModule;
-    g_pInvalidatingModule = pthis;
+    const InvalidatingModuleScope invalidation(pthis);
     g_call_original_CASModule_Invalidate(pthis SC_SERVER_PASS_DUMMYARG2);
-    g_pInvalidatingModule = previous;
 }
 
 void SC_SERVER_DECL NewasCModule_Discard(asIScriptModule* pthis SC_SERVER_DUMMYARG_NOCOMMA)
