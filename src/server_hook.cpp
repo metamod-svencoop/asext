@@ -66,7 +66,15 @@ void NativeCallHookTrampoline(void* hook, int argCount, ...)
 
     std::va_list args;
     va_start(args, argCount);
-    g_pHost->CallHookV(static_cast<CASHook*>(hook), argCount, args);
+    try
+    {
+        g_pHost->CallHookV(static_cast<CASHook*>(hook), argCount, args);
+    }
+    catch (...)
+    {
+        va_end(args);
+        throw;
+    }
     va_end(args);
 }
 
@@ -77,7 +85,16 @@ int NativeCallCallableTrampoline(void* callable, int argCount, ...)
 
     std::va_list args;
     va_start(args, argCount);
-    const bool ok = g_pHost->CallCallableV(static_cast<CASFunction*>(callable), argCount, args);
+    bool ok;
+    try
+    {
+        ok = g_pHost->CallCallableV(static_cast<CASFunction*>(callable), argCount, args);
+    }
+    catch (...)
+    {
+        va_end(args);
+        throw;
+    }
     va_end(args);
     return ok ? 1 : 0;
 }

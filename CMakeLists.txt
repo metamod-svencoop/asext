@@ -35,10 +35,10 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_definitions(asext_hook_bridge PRIVATE PLATFORM_POSIX LINUX _LINUX
         $<$<CONFIG:Debug>:_DEBUG> $<$<NOT:$<CONFIG:Debug>>:NDEBUG>)
     if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-        target_compile_options(asext_hook_bridge PRIVATE -m64 -fno-exceptions -fno-rtti -fvisibility=hidden
+        target_compile_options(asext_hook_bridge PRIVATE -m64 -fno-rtti -fvisibility=hidden
             -g $<$<NOT:$<CONFIG:Debug>>:-O2>)
     else()
-        target_compile_options(asext_hook_bridge PRIVATE -m32 -fno-exceptions -fno-rtti -fvisibility=hidden
+        target_compile_options(asext_hook_bridge PRIVATE -m32 -fno-rtti -fvisibility=hidden
             -march=i686 -mtune=generic -msse -msse2 -g $<$<NOT:$<CONFIG:Debug>>:-O2>)
     endif()
 endif()

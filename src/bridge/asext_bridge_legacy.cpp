@@ -387,7 +387,7 @@ public:
         return hook;
     }
 
-    bool CallHookV(CASHook*, int, std::va_list) noexcept override
+    bool CallHookV(CASHook*, int, std::va_list) override
     {
         // Legacy bridge uses raw variadic CASHook::Call directly via BridgeSession::rawCallHook.
         return false;
@@ -398,7 +398,7 @@ public:
         return g_pfn_CASFunction_Create(reinterpret_cast<aslScriptFunction*>(scriptFunc), module, releaseFunc);
     }
 
-    bool CallCallableV(CASFunction*, int, std::va_list) noexcept override
+    bool CallCallableV(CASFunction*, int, std::va_list) override
     {
         // Legacy bridge uses raw variadic CASBaseCallable::Call directly via BridgeSession::rawCallCallable.
         return false;
@@ -494,13 +494,13 @@ public:
         g_pfn_CScriptDictionary_Release(dict SC_SERVER_PASS_DUMMYARG2);
     }
 
-    void DictSet(CScriptDictionary* dict, const CString* key, const void* val, int typeId) noexcept override
+    void DictSet(CScriptDictionary* dict, const CString* key, const void* val, int typeId) override
     {
         SC_SERVER_DUMMYVAR;
         g_pfn_CScriptDictionary_Set(dict, SC_SERVER_PASS_DUMMYARG key, val, typeId);
     }
 
-    bool DictGet(CScriptDictionary* dict, const CString* key, void* val, int typeId) noexcept override
+    bool DictGet(CScriptDictionary* dict, const CString* key, void* val, int typeId) override
     {
         SC_SERVER_DUMMYVAR;
         return g_pfn_CScriptDictionary_Get(dict, SC_SERVER_PASS_DUMMYARG key, val, typeId);
@@ -567,7 +567,7 @@ public:
             SC_SERVER_PASS_DUMMYARG reinterpret_cast<CScriptDictionary_CIterator*>(const_cast<ASDictIteratorStorage*>(rhs)));
     }
 
-    bool DictIterGetValue(const ASDictIteratorStorage* iter, void* outVal, int typeId) noexcept override
+    bool DictIterGetValue(const ASDictIteratorStorage* iter, void* outVal, int typeId) override
     {
         SC_SERVER_DUMMYVAR;
         return g_pfn_CScriptDictionary_CIterator_GetValue(
